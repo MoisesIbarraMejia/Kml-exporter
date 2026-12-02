@@ -7,6 +7,7 @@ control total sobre SchemaData, BalloonStyle y simbología.
 
 import os
 import sys
+import re
 
 _LIBS_PATH = os.path.join(os.path.dirname(__file__), "libs")
 if _LIBS_PATH not in sys.path:
@@ -54,6 +55,12 @@ def _is_empty_value(value):
     if value is None or value == NULL:
         return True
     return str(value).strip() == ""
+
+def _render_template(template, feature):
+    def repl(m):
+        v = feature.attribute(m.group(1).strip())
+        return "" if _is_empty_value(v) else str(v)
+    return re.sub(r"\{([^}]+)\}", repl, template).strip()
 
 
 def _build_balloon_text(schema_name, included_field_names, has_name, has_description):
@@ -268,7 +275,7 @@ def export_layer_to_kml(layer, field_mapping, output_path, name_field=None,
                         feature_request=None, usar_iconos_clasicos=True,
                         group_field=None, reference_layer=None,
                         reference_name_field=None, reference_match_value=None,
-                        omitir_vacios=False, extra_layers=None):
+                        omitir_vacios=False, extra_layers=None, name_template=None):
     """
     Exporta una capa vectorial de QGIS a KML usando simplekml, conservando:
     - SchemaData con los campos y nombres elegidos por el usuario (opcional)
@@ -353,14 +360,15 @@ def export_layer_to_kml(layer, field_mapping, output_path, name_field=None,
             continue
         geom.transform(transform)
 
-        placemark_name = (
-            str(feature.attribute(name_field)) if name_field else ""
-        )
+        if name_template:
+            placemark_name = _render_template(name_template, feature)
+        else:
+            placemark_name = str(feature.attribute(name_field)) if name_field else ""
         placemark_desc = (
             str(feature.attribute(description_field)) if description_field else ""
         )
         if omitir_vacios:
-            if name_field and _is_empty_value(feature.attribute(name_field)):
+            if name_field and not name_template and _is_empty_value(feature.attribute(name_field)):
                 placemark_name = ""
             if description_field and _is_empty_value(feature.attribute(description_field)):
                 placemark_desc = ""
@@ -463,7 +471,7 @@ def export_layer_to_kml_batch(layer, field_mapping, output_folder, batch_field,
                                name_field=None, description_field=None,
                                usar_iconos_clasicos=True, group_field=None,
                                reference_layer=None, reference_name_field=None,
-                               omitir_vacios=False):
+                               omitir_vacios=False, batch_template=None, name_template=None):
     """
     Genera un archivo .kml por cada valor único de batch_field.
     El nombre del archivo, el nombre del documento y el nombre de la
@@ -480,8 +488,7 @@ def export_layer_to_kml_batch(layer, field_mapping, output_folder, batch_field,
     generated_files = []
 
     for value in sorted(unique_values, key=lambda v: str(v)):
-        safe_name = _sanitize_filename(value)
-        output_path = os.path.join(output_folder, f"{safe_name}.kml")
+        
 
         if value is None:
             expression = f'"{batch_field}" IS NULL'
@@ -492,6 +499,14 @@ def export_layer_to_kml_batch(layer, field_mapping, output_folder, batch_field,
             expression = f'"{batch_field}" = {value}'
 
         request = QgsFeatureRequest().setFilterExpression(expression)
+
+        if batch_template:
+            first = next(layer.getFeatures(request), None)
+            base = _render_template(batch_template, first) if first else ""
+            safe_name = _sanitize_filename(base or value)
+        else:
+            safe_name = _sanitize_filename(value)
+        output_path = os.path.join(output_folder, f"{safe_name}.kml")
 
         export_layer_to_kml(
             layer, field_mapping, output_path,
@@ -505,7 +520,8 @@ def export_layer_to_kml_batch(layer, field_mapping, output_folder, batch_field,
             reference_layer=reference_layer,
             reference_name_field=reference_name_field,
             reference_match_value="" if value is None else str(value),
-            omitir_vacios=omitir_vacios
+            omitir_vacios=omitir_vacios,
+            name_template=name_template,
         )
         generated_files.append(output_path)
 

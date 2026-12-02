@@ -23,6 +23,7 @@
 """
 
 import os
+import re
 from qgis.PyQt import uic
 from qgis.PyQt.QtWidgets import (QDialog, QTableWidgetItem, QFileDialog,
                                  QMessageBox, QComboBox)
@@ -90,6 +91,7 @@ class KmlExporterDialog(QDialog, FORM_CLASS):
         self.labelCampoLotes.setVisible(checked)
         self.lineEditDocumentName.setEnabled(not checked)
         self.lineEditFolderName.setEnabled(not checked)
+        self.widgetBatchTemplate.setVisible(checked)
 
         if checked:
             self.btnBrowseOutput.setText("Elegir carpeta...")
@@ -361,6 +363,18 @@ class KmlExporterDialog(QDialog, FORM_CLASS):
 
         field_mapping = self.get_field_mapping()
         name_field = self.get_name_field()
+        name_template = self.lineEditNameTemplate.text().strip()
+        batch_template = self.lineEditBatchTemplate.text().strip()
+        field_names = [f.name() for f in layer.fields()]
+        batch_tpl_activa = batch_template if self.checkBoxExportarPorLotes.isChecked() else ""
+        for tpl in (name_template, batch_tpl_activa):
+            bad = [p for p in re.findall(r"\{([^}]+)\}", tpl) if p.strip() not in field_names]
+            if bad:
+                QMessageBox.warning(self, "Aviso",
+                    f"Campos inexistentes en la plantilla: {', '.join(bad)}")
+                return
+        if name_template and name_field is None:
+            name_field = (re.findall(r"\{([^}]+)\}", name_template) or [None])[0]
         description_field = self.get_description_field()
 
         # Caso 1: no hay absolutamente nada que exportar
@@ -431,7 +445,8 @@ class KmlExporterDialog(QDialog, FORM_CLASS):
                     group_field=group_field,
                     reference_layer=reference_layer,
                     reference_name_field=reference_name_field,
-                    omitir_vacios=omitir_vacios
+                    omitir_vacios=omitir_vacios,
+                    batch_template=batch_template or None, name_template=name_template or None,
                 )
                 QMessageBox.information(
                     self, "Éxito",
@@ -451,7 +466,8 @@ class KmlExporterDialog(QDialog, FORM_CLASS):
                     reference_layer=reference_layer,
                     reference_name_field=reference_name_field,
                     omitir_vacios=omitir_vacios,
-                    extra_layers=extra_layers
+                    extra_layers=extra_layers,
+                    name_template=name_template or None,
                 )
                 QMessageBox.information(
                     self, "Éxito", f"Exportado correctamente a:\n{output_path}")
