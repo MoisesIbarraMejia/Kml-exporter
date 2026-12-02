@@ -317,6 +317,38 @@
     </widget>
    </item>
    <item>
+    <widget class="QGroupBox" name="groupBoxOrden">
+     <property name="title">
+      <string>Orden de exportación:</string>
+     </property>
+     <layout class="QHBoxLayout" name="horizontalLayoutOrden">
+      <item>
+       <widget class="QLabel" name="labelOrden1">
+        <property name="text">
+         <string>Ordenar por:</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QComboBox" name="comboOrden1"/>
+      </item>
+      <item>
+       <widget class="QLabel" name="labelOrden2">
+        <property name="text">
+         <string>Luego por:</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QComboBox" name="comboOrden2"/>
+      </item>
+      <item>
+       <widget class="QComboBox" name="comboOrdenDireccion"/>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
     <widget class="QGroupBox" name="groupBox_4">
      <property name="title">
       <string>Output:</string>

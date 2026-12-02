@@ -67,6 +67,8 @@ class KmlExporterDialog(QDialog, FORM_CLASS):
         self.populate_field_table(self._get_current_layer())
         self.tableFieldMapping.setFocusPolicy(Qt.NoFocus)
 
+        self.comboOrdenDireccion.addItems(["Ascendente", "Descendente"])
+
     def populate_layer_combo(self, *args):
         current_layer_id = self.mMapLayerComboBox.currentData()
         self.mMapLayerComboBox.blockSignals(True)
@@ -219,6 +221,12 @@ class KmlExporterDialog(QDialog, FORM_CLASS):
         for field in fields:
             self.comboCampoLotes.addItem(field.name())
             self.comboCampoCarpetas.addItem(field.name())
+
+        for c in (self.comboOrden1, self.comboOrden2):
+            c.clear()
+            c.addItem("(sin orden)", None)
+            for field in fields:
+                c.addItem(field.name(), field.name())
 
         es_capa_de_puntos = layer.geometryType() == QgsWkbTypes.PointGeometry
         self.groupBoxIconosClasicos.setVisible(es_capa_de_puntos)
@@ -431,6 +439,9 @@ class KmlExporterDialog(QDialog, FORM_CLASS):
         )
 
         omitir_vacios = self.checkBoxOmitirVacios.isChecked()
+        order_fields = [c for c in (self.comboOrden1.currentData(),
+                                    self.comboOrden2.currentData()) if c]
+        order_ascending = self.comboOrdenDireccion.currentIndex() == 0
         extra_layers = self.get_extra_layers()
 
         try:
@@ -447,6 +458,7 @@ class KmlExporterDialog(QDialog, FORM_CLASS):
                     reference_name_field=reference_name_field,
                     omitir_vacios=omitir_vacios,
                     batch_template=batch_template or None, name_template=name_template or None,
+                    order_fields=order_fields, order_ascending=order_ascending
                 )
                 QMessageBox.information(
                     self, "Éxito",
@@ -468,6 +480,8 @@ class KmlExporterDialog(QDialog, FORM_CLASS):
                     omitir_vacios=omitir_vacios,
                     extra_layers=extra_layers,
                     name_template=name_template or None,
+                    order_fields=order_fields,
+                    order_ascending=order_ascending
                 )
                 QMessageBox.information(
                     self, "Éxito", f"Exportado correctamente a:\n{output_path}")

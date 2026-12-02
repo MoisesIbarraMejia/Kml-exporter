@@ -62,6 +62,11 @@ def _render_template(template, feature):
         return "" if _is_empty_value(v) else str(v)
     return re.sub(r"\{([^}]+)\}", repl, template).strip()
 
+def _apply_order(request, order_fields, ascending=True):
+    for f in order_fields or []:
+        request.addOrderBy(f'"{f}"', ascending)
+    return request
+
 
 def _build_balloon_text(schema_name, included_field_names, has_name, has_description):
     parts = []
@@ -275,7 +280,7 @@ def export_layer_to_kml(layer, field_mapping, output_path, name_field=None,
                         feature_request=None, usar_iconos_clasicos=True,
                         group_field=None, reference_layer=None,
                         reference_name_field=None, reference_match_value=None,
-                        omitir_vacios=False, extra_layers=None, name_template=None):
+                        omitir_vacios=False, extra_layers=None, name_template=None, order_fields=None, order_ascending=True):
     """
     Exporta una capa vectorial de QGIS a KML usando simplekml, conservando:
     - SchemaData con los campos y nombres elegidos por el usuario (opcional)
@@ -354,7 +359,9 @@ def export_layer_to_kml(layer, field_mapping, output_path, name_field=None,
             kml, extra_layer, extra_name_field,
             usar_iconos_clasicos, icon_cache, container=extra_folder)
 
-    for feature in layer.getFeatures(feature_request or QgsFeatureRequest()):
+    request = feature_request or QgsFeatureRequest()
+    _apply_order(request, list(order_fields or []) or ([group_field] if group_field else []), order_ascending)
+    for feature in layer.getFeatures(request):
         geom = feature.geometry()
         if geom is None or geom.isEmpty():
             continue
@@ -471,7 +478,7 @@ def export_layer_to_kml_batch(layer, field_mapping, output_folder, batch_field,
                                name_field=None, description_field=None,
                                usar_iconos_clasicos=True, group_field=None,
                                reference_layer=None, reference_name_field=None,
-                               omitir_vacios=False, batch_template=None, name_template=None):
+                               omitir_vacios=False, batch_template=None, name_template=None, order_fields=None, order_ascending=True):
     """
     Genera un archivo .kml por cada valor único de batch_field.
     El nombre del archivo, el nombre del documento y el nombre de la
@@ -487,7 +494,7 @@ def export_layer_to_kml_batch(layer, field_mapping, output_folder, batch_field,
     unique_values = layer.uniqueValues(idx)
     generated_files = []
 
-    for value in sorted(unique_values, key=lambda v: str(v)):
+    for value in sorted(unique_values, key=lambda v: str(v), reverse=not order_ascending):
         
 
         if value is None:
@@ -522,6 +529,8 @@ def export_layer_to_kml_batch(layer, field_mapping, output_folder, batch_field,
             reference_match_value="" if value is None else str(value),
             omitir_vacios=omitir_vacios,
             name_template=name_template,
+            order_fields=order_fields, 
+            order_ascending=order_ascending,
         )
         generated_files.append(output_path)
 
